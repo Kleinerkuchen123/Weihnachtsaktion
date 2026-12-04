@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weihnachtsaktion Kasse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fröhlicher Weihnachtsmarkt-Stand, schnell und klar bedienbar
+   IDEA: eine Holzbude-Kasse mit Preistafel; das zweite Handy ist die Kundentafel
+   PICTURE: große Produktkacheln + riesige Summe
+   COLOUR and TYPE: Tannengrün, Weihnachtsrot, Goldakzent; Baloo 2
+   LAYOUT: Kacheln links, Bon rechts; unter 760px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#0c1f19);--card:light-dark(#fff,#14302700);--panel:light-dark(#ffffff,#132b23);--ink:light-dark(#14201b,#f3efe6);--mute:light-dark(#5b6a63,#a9b8b0);--pine:#0f3b2e;--red:#c8102e;--gold:#f2c14e;--line:light-dark(#e3ddd2,#24443a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pine);color:#fff;padding:12px max(4vw,14px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:24px;line-height:1.1;flex:1 1 auto}
+header svg{flex:none}
+.modes{display:flex;background:#ffffff1f;border-radius:16px;padding:4px;gap:4px}
+.modes button{background:transparent;color:#fff;padding:0 14px;font-weight:700}
+.modes button[aria-pressed=true]{background:var(--gold);color:#1b1405}
+.live{font-size:14px;display:flex;align-items:center;gap:6px;width:100%}
+.dot{width:10px;height:10px;border-radius:50%;background:#8a958f}
+.dot.on{background:#5fd38a;box-shadow:0 0 0 4px #5fd38a33}
+</style>
+<header>
+  <svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M17 2 31 30H3Z" fill="#2f7a4f"/><path d="M17 10 27 30H7Z" fill="#3e9462"/><rect x="14" y="30" width="6" height="8" rx="1" fill="#7a4a24"/><circle cx="17" cy="4" r="3.2" fill="#f2c14e"/><circle cx="12" cy="22" r="2" fill="#c8102e"/><circle cx="22" cy="25" r="2" fill="#f2c14e"/><circle cx="19" cy="16" r="1.8" fill="#c8102e"/></svg>
+  <h1>Weihnachtsaktion</h1>
+  <div class="modes" role="group" aria-label="Ansicht">
+    <button id="mKasse" aria-pressed="true">Kasse</button>
+    <button id="mAnzeige" aria-pressed="false">Kundenanzeige</button>
+  </div>
+  <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span></div>
+</header>
+
+<style>
+#kasse{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;padding:18px max(4vw,14px);max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;align-content:start}
+.prod{position:relative;background:var(--panel);border:2px solid var(--line);padding:14px 12px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:96px;transition:transform .08s}
+.prod:active{transform:scale(.96)}
+.prod b{font-size:18px;line-height:1.15}
+.prod span{color:var(--mute);font-size:16px}
+.prod.neg span{color:var(--red)}
+.badge{position:absolute;top:-8px;right:-8px;background:var(--red);color:#fff;border-radius:999px;min-width:30px;height:30px;display:grid;place-items:center;font-weight:800;font-size:15px;padding:0 8px}
+.note{color:var(--mute);font-size:13px;margin:6px 2px 0}
+.bon{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:12px}
+.bon h2{margin:0;font-size:20px}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:36px;min-height:36px;background:var(--line);font-weight:800}
+.empty{color:var(--mute)}
+.total{background:var(--pine);color:#fff;border-radius:16px;padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline}
+.total strong{font-size:clamp(34px,6vw,46px);line-height:1;color:var(--gold)}
+.pay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pay button{background:var(--line);font-weight:700}
+.field{display:flex;gap:8px;align-items:center}
+.field input{flex:1;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);min-height:44px}
+.change{display:flex;justify-content:space-between;font-size:20px;font-weight:700}
+.change.bad{color:var(--red)}
+.next{background:var(--red);color:#fff;font-weight:800;font-size:18px}
+@media(max-width:760px){#kasse{grid-template-columns:1fr}.bon{position:static}}
+</style>
+<main id="kasse">
+  <section>
+    <div class="grid" id="grid"></div>
+    <p class="note">Beispiel-Produkte – unten unter „Produkte bearbeiten“ kannst du sie ändern.</p>
+
+    <style>
+    details.edit{margin-top:18px;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+    details.edit summary{font-weight:700;cursor:pointer;min-height:32px}
+    .erow{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}
+    .erow input{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px;min-height:44px}
+    .del{background:var(--line);font-weight:800}
+    .ebtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .ebtns button{padding:0 14px;background:var(--line);font-weight:700}
+    </style>
+    <details class="edit">
+      <summary>Produkte bearbeiten</summary>
+      <div id="elist"></div>
+      <div class="ebtns">
+        <button id="addP">+ Produkt hinzufügen</button>
+        <button id="resetP">Beispiele wiederherstellen</button>
+      </div>
+      <p class="note">Negativer Preis (z. B. -2,00) eignet sich für Pfand-Rückgabe. Änderungen werden auf diesem Gerät gespeichert.</p>
+    </details>
+  </section>
+
+  <aside class="bon" aria-live="polite">
+    <h2>Bon</h2>
+    <ul class="rows" id="rows"></ul>
+    <div class="total"><span>Summe</span><strong class="num" id="sum">0,00 €</strong></div>
+    <div class="field"><label for="given">Gegeben</label><input id="given" inputmode="decimal" placeholder="0,00"></div>
+    <div class="pay" id="pay"></div>
+    <div class="change" id="changeRow"><span>Rückgeld</span><span class="num" id="change">–</span></div>
+    <button class="next" id="next">Nächster Kunde</button>
+  </aside>
+</main>
+
+<style>
+#anzeige{display:none;min-height:calc(100vh - 110px);background:radial-gradient(120% 80% at 50% 0%,#1b5a44,var(--pine) 60%,#08231b);color:#fff;padding:24px max(5vw,16px);flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;position:relative;overflow:hidden}
+body.show #anzeige{display:flex}body.show #kasse{display:none}
+#anzeige .lbl{font-size:22px;opacity:.85}
+#bigSum{font-size:clamp(64px,22vw,160px);font-weight:800;line-height:1;color:var(--gold)}
+#dItems{list-style:none;padding:0;margin:0;font-size:20px;width:min(520px,100%);text-align:left}
+#dItems li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ffffff22;padding:4px 0}
+#dChange{font-size:26px;font-weight:700}
+#dWait{font-size:18px;opacity:.8;max-width:420px}
+.snow{position:absolute;inset:0;pointer-events:none}
+.snow i{position:absolute;top:-10px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh)}}
+</style>
+<section id="anzeige">
+  <div class="snow" id="snow"></div>
+  <div class="lbl">Zu zahlen</div>
+  <div id="bigSum" class="num">0,00 €</div>
+  <ul id="dItems"></ul>
+  <div id="dChange"></div>
+  <div id="dWait">Öffne diese Seite auf einem zweiten Gerät und wähle dort „Kasse“. Die Summe erscheint dann hier live.</div>
+</section>
+
+<script>
+{
+const DEF=[["Glühwein",3.5],["Kinderpunsch",2.5],["Bratwurst im Brötchen",3.5],["Waffel",2.5],["Plätzchentüte",3],["Lebkuchenherz",4],["Tassenpfand",2],["Pfand zurück",-2]];
+const $=id=>document.getElementById(id);
+const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const parse=s=>{const n=parseFloat(String(s).replace(/\s|€/g,"").replace(",","."));return isFinite(n)?n:NaN};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let prods=ls.get("wk_prods",null)||DEF.map(([n,p],i)=>({id:"p"+i,n,p}));
+let cart={};let given="";let mode=ls.get("wk_mode","kasse");let room=null;
+
+function total(){return prods.reduce((s,p)=>s+(cart[p.id]||0)*p.p,0)}
+function items(){return prods.filter(p=>cart[p.id]).map(p=>({n:p.n,q:cart[p.id],p:p.p}))}
+
+function renderGrid(){
+  $("grid").innerHTML=prods.map(p=>`<button class="prod${p.p<0?" neg":""}" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><span class="num">${eur(p.p)}</span>${cart[p.id]?`<em class="badge">${cart[p.id]}</em>`:""}</button>`).join("");
+}
+function renderBon(){
+  const it=prods.filter(p=>cart[p.id]);
+  $("rows").innerHTML=it.length?it.map(p=>`<li><span>${esc(p.n)}</span><span class="qty"><button data-dec="${esc(p.id)}" aria-label="weniger">−</button><b>${cart[p.id]}</b><button data-inc="${esc(p.id)}" aria-label="mehr">+</button></span><span class="num">${eur(cart[p.id]*p.p)}</span></li>`).join(""):`<li class="empty">Noch nichts ausgewählt – tippe links auf ein Produkt.</li>`;
+  const t=total();$("sum").textContent=eur(t);
+  const g=parse(given);const ch=$("changeRow");
+  if(given===""||isNaN(g)){$("change").textContent="–";ch.classList.remove("bad")}
+  else{const d=g-t;$("change").textContent=d<0?"fehlen "+eur(-d):eur(d);ch.classList.toggle("bad",d<0)}
+  const quick=[5,10,20,50].filter(v=>v>=t||t<=0).slice(0,4);
+  $("pay").innerHTML=[5,10,20,50].map(v=>`<button data-g="${v}">${v} €</button>`).join("");
+}
+function renderEdit(){
+  $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${esc(p.p.toFixed(2).replace(".",","))}"><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
+}
+function update(){renderGrid();renderBon();broadcast()}
+
+function broadcast(){
+  if(!room||mode!=="kasse")return;
+  const g=parse(given);const t=total();
+  room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),ts:Date.now()}).catch(()=>{});
+}
+
+$("grid").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;cart[b.dataset.id]=(cart[b.dataset.id]||0)+1;update()});
+$("rows").addEventListener("click",e=>{const i=e.target.closest("[data-inc]"),d=e.target.closest("[data-dec]");
+  if(i)cart[i.dataset.inc]++;if(d){cart[d.dataset.dec]--;if(cart[d.dataset.dec]<=0)delete cart[d.dataset.dec]}update()});
+$("given").addEventListener("input",e=>{given=e.target.value.trim();renderBon();broadcast()});
+$("pay").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;given=b.dataset.g;$("given").value=given;renderBon();broadcast()});
+$("next").addEventListener("click",()=>{cart={};given="";$("given").value="";update()});
+
+function saveProds(){ls.set("wk_prods",prods);renderGrid();renderBon();broadcast()}
+$("elist").addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.en){const p=prods.find(x=>x.id===t.dataset.en);if(p){p.n=t.value;saveProds()}}
+  if(t.dataset.ep){const p=prods.find(x=>x.id===t.dataset.ep);const v=parse(t.value);if(p&&!isNaN(v)){p.p=v;saveProds()}}});
+$("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;prods=prods.filter(p=>p.id!==b.dataset.del);delete cart[b.dataset.del];saveProds();renderEdit()});
+$("addP").addEventListener("click",()=>{prods.push({id:"p"+Date.now(),n:"Neues Produkt",p:1});saveProds();renderEdit()});
+$("resetP").addEventListener("click",()=>{prods=DEF.map(([n,p],i)=>({id:"p"+i,n,p}));cart={};saveProds();renderEdit()});
+
+function setMode(m){mode=m;ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
+  $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");
+  if(room)room.presence(m==="kasse"?{role:"kasse"}:{role:"anzeige",total:null,items:null,change:null}).then(broadcast).catch(()=>{});
+  showDisplay();}
+$("mKasse").addEventListener("click",()=>setMode("kasse"));
+$("mAnzeige").addEventListener("click",()=>setMode("anzeige"));
+
+function showDisplay(){
+  const list=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="kasse"&&typeof p.presence.total==="number"):[];
+  list.sort((a,b)=>(b.presence.ts||0)-(a.presence.ts||0));
+  let k=list[0];
+  if(!k&&mode==="anzeige"&&total()!==0){const g=parse(given),t=total();
+    k={presence:{total:Math.round(t*100),items:items().map(i=>({n:i.n,q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100)},local:true}}
+  if(mode==="kasse"){const n=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="anzeige").length:0;
+    if(room&&room.connected())$("liveTxt").textContent=n?`Live verbunden · ${n} Kundenanzeige${n>1?"n":""}`:"Live bereit – keine Kundenanzeige geöffnet";return}
+  if(!k){$("bigSum").textContent=eur(0);$("dItems").innerHTML="";$("dChange").textContent="";$("dWait").style.display="";
+    if(room&&room.connected())$("liveTxt").textContent="Warte auf die Kasse …";return}
+  $("dWait").style.display="none";$("liveTxt").textContent=k.local?"Bon von diesem Gerät":"Live mit der Kasse verbunden";
+  const pr=k.presence;$("bigSum").textContent=eur(pr.total/100);
+  const its=Array.isArray(pr.items)?pr.items:[];
+  $("dItems").innerHTML=its.map(i=>`<li><span>${esc(Number(i.q)||0)} × ${esc(i.n)}</span><span class="num">${esc(eur((Number(i.q)||0)*(Number(i.p)||0)/100))}</span></li>`).join("");
+  $("dChange").textContent=typeof pr.change==="number"?(pr.change<0?"Es fehlen noch "+eur(-pr.change/100):"Rückgeld: "+eur(pr.change/100)):"";
+}
+
+$("snow").innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-duration:${6+(i%5)*2}s;animation-delay:-${(i*1.3)%10}s;transform:scale(${.5+(i%3)*.3})"></i>`).join("");
+
+renderGrid();renderBon();renderEdit();setMode(mode);
+
+(async()=>{
+  try{room=await claude.use("room")}catch(e){room=null}
+  if(!room){$("liveTxt").textContent="Live-Verbindung hier nicht verfügbar – Kasse funktioniert trotzdem";return}
+  room.onConnection(c=>{$("dot").classList.toggle("on",c);if(c){setMode(mode)}else $("liveTxt").textContent="Verbinde …"},()=>{$("dot").classList.remove("on");$("liveTxt").textContent="Live-Verbindung nicht verfügbar – Kasse funktioniert trotzdem"});
+  room.onPeers(()=>showDisplay(),()=>{});
+  setMode(mode);
+})();
+}
+</script>
+</body>
+</html>

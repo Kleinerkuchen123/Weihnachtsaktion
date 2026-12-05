@@ -1,0 +1,8 @@
+{
+  "name": "Weihnachtsaktion Kasse",
+  "short_name": "Kasse",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#0f3b2e",
+  "theme_color": "#0f3b2e"
+}

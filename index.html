@@ -128,7 +128,7 @@ header svg{flex:none}
 #anzeige{display:none;min-height:calc(100vh - 110px);background:radial-gradient(120% 80% at 50% 0%,#1b5a44,var(--pine) 60%,#08231b);color:#fff;padding:24px max(5vw,16px);flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;position:relative;overflow:hidden}
 body.show #anzeige{display:flex}body.show #kasse{display:none}
 #anzeige .lbl{font-size:22px;opacity:.85}
-#bigSum{font-size:clamp(64px,22vw,160px);font-weight:800;line-height:1;color:var(--gold)}
+#bigSum{white-space:nowrap;max-width:100%;font-size:clamp(64px,22vw,160px);font-weight:800;line-height:1;color:var(--gold)}
 #dItems{list-style:none;padding:0;margin:0;font-size:20px;width:min(520px,100%);text-align:left}
 #dItems li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ffffff22;padding:4px 0}
 #dChange{font-size:26px;font-weight:700}
@@ -144,9 +144,10 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
 @media (orientation:landscape){
   #anzeige{display:none;flex-direction:row;align-items:center;justify-content:center;gap:5vw;text-align:left}
   body.show #anzeige{display:flex}
-  .dl{align-items:flex-start;flex:0 1 auto}
+  .dl{align-items:flex-start;flex:1 1 0;min-width:0}
+  #bigSum{width:100%}
   #bigSum{font-size:clamp(56px,min(26vh,16vw),220px)}
-  #dItems{flex:0 1 420px;max-height:70vh;overflow:auto;font-size:clamp(16px,3.4vh,24px)}
+  #dItems{flex:0 1 40%;max-height:70vh;overflow:auto;font-size:clamp(16px,3.4vh,24px)}
   #dItems:empty{display:none}
   .turn{display:none}
 }
@@ -302,6 +303,11 @@ $("mKasse").addEventListener("click",()=>setMode("kasse"));
 $("mAnzeige").addEventListener("click",()=>setMode("anzeige"));
 $("mUmsatz").addEventListener("click",()=>setMode("umsatz"));
 
+function fitSum(){const el=$("bigSum");el.style.fontSize="";const max=parseFloat(getComputedStyle(el).fontSize);
+  const w=el.parentElement.clientWidth;el.style.display="inline-block";el.style.width="auto";const sw=el.scrollWidth;el.style.display="";el.style.width="";
+  if(sw>w&&w>0)el.style.fontSize=Math.max(28,Math.floor(max*w/sw*0.97))+"px"}
+addEventListener("resize",()=>{if(mode==="anzeige")fitSum()});
+try{document.fonts.ready.then(()=>{if(mode==="anzeige")fitSum()})}catch(e){}
 function showDisplay(){
   if(mode==="umsatz"){$("liveTxt").textContent=fb?(fbOn?"Online – Umsatz wird live aktualisiert":"Verbinde mit Firebase …"):"Umsatz von diesem Gerät";return}
   const list=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="kasse"&&typeof p.presence.total==="number"):[];
@@ -316,7 +322,7 @@ function showDisplay(){
   if(!k){$("bigSum").textContent=eur(0);$("dItems").innerHTML="";$("dChange").textContent="";$("dWait").style.display="";
     if((room&&room.connected())||fbOn)$("liveTxt").textContent="Warte auf die Kasse …";return}
   $("dWait").style.display="none";$("liveTxt").textContent=k.local?"Bon von diesem Gerät":"Live mit der Kasse verbunden";
-  const pr=k.presence;$("bigSum").textContent=eur(pr.total/100);
+  const pr=k.presence;$("bigSum").textContent=eur(pr.total/100);fitSum();
   const its=Array.isArray(pr.items)?pr.items:[];
   $("dItems").innerHTML=its.map(i=>`<li><span>${esc(Number(i.q)||0)} × ${esc(i.n)}</span><span class="num">${esc(eur((Number(i.q)||0)*(Number(i.p)||0)/100))}</span></li>`).join("");
   $("dChange").textContent=typeof pr.change==="number"?(pr.change<0?"Es fehlen noch "+eur(-pr.change/100):"Rückgeld: "+eur(pr.change/100)):"";

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weihnachtsaktion Kasse</title>
+<script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -33,6 +34,7 @@ header svg{flex:none}
 .modes button{background:transparent;color:#fff;padding:0 14px;font-weight:700}
 .modes button[aria-pressed=true]{background:var(--gold);color:#1b1405}
 .live{font-size:14px;display:flex;align-items:center;gap:6px;width:100%}
+#codeBox{margin-left:auto;display:flex;align-items:center;gap:6px}#codeBox[hidden]{display:none}#code{width:9.5em;font-size:16px;padding:4px 10px;border-radius:10px;border:0;min-height:36px;color:#14201b;background:#fff}
 .dot{width:10px;height:10px;border-radius:50%;background:#8a958f}
 .dot.on{background:#5fd38a;box-shadow:0 0 0 4px #5fd38a33}
 </style>
@@ -43,7 +45,8 @@ header svg{flex:none}
     <button id="mKasse" aria-pressed="true">Kasse</button>
     <button id="mAnzeige" aria-pressed="false">Kundenanzeige</button>
   </div>
-  <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span></div>
+  <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span>
+    <label id="codeBox" hidden>Kassencode <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
 </header>
 
 <style>
@@ -165,7 +168,10 @@ function renderEdit(){
 }
 function update(){renderGrid();renderBon();broadcast()}
 
+let fb=null,fbState=null,fbOn=false,fbUnsub=null;
+function state(){const g=parse(given),t=total();return{total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),ts:Date.now()}}
 function broadcast(){
+  if(fb&&mode==="kasse"){fb.D.set(fb.D.ref(fb.db,"kasse/"+code()),state()).catch(()=>{})}
   if(!room||mode!=="kasse")return;
   const g=parse(given);const t=total();
   room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),ts:Date.now()}).catch(()=>{});
@@ -186,7 +192,7 @@ $("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");i
 $("addP").addEventListener("click",()=>{prods.push({id:"p"+Date.now(),n:"Neues Produkt",p:1});saveProds();renderEdit()});
 $("resetP").addEventListener("click",()=>{prods=DEF.map(([n,p],i)=>({id:"p"+i,n,p}));cart={};saveProds();renderEdit()});
 
-function setMode(m){mode=m;ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
+function setMode(m){mode=m;if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
   $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");
   if(room)room.presence(m==="kasse"?{role:"kasse"}:{role:"anzeige",total:null,items:null,change:null}).then(broadcast).catch(()=>{});
   showDisplay();}
@@ -197,12 +203,14 @@ function showDisplay(){
   const list=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="kasse"&&typeof p.presence.total==="number"):[];
   list.sort((a,b)=>(b.presence.ts||0)-(a.presence.ts||0));
   let k=list[0];
+  if(!k&&fb&&fbState&&typeof fbState.total==="number"&&mode==="anzeige")k={presence:fbState};
   if(!k&&mode==="anzeige"&&total()!==0){const g=parse(given),t=total();
     k={presence:{total:Math.round(t*100),items:items().map(i=>({n:i.n,q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100)},local:true}}
   if(mode==="kasse"){const n=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="anzeige").length:0;
+    if(fb&&!(room&&room.connected())){$("liveTxt").textContent=fbOn?"Online – Kundenanzeige bekommt die Summe live":"Verbinde mit Firebase …";return}
     if(room&&room.connected())$("liveTxt").textContent=n?`Live verbunden · ${n} Kundenanzeige${n>1?"n":""}`:"Live bereit – keine Kundenanzeige geöffnet";return}
   if(!k){$("bigSum").textContent=eur(0);$("dItems").innerHTML="";$("dChange").textContent="";$("dWait").style.display="";
-    if(room&&room.connected())$("liveTxt").textContent="Warte auf die Kasse …";return}
+    if((room&&room.connected())||fbOn)$("liveTxt").textContent="Warte auf die Kasse …";return}
   $("dWait").style.display="none";$("liveTxt").textContent=k.local?"Bon von diesem Gerät":"Live mit der Kasse verbunden";
   const pr=k.presence;$("bigSum").textContent=eur(pr.total/100);
   const its=Array.isArray(pr.items)?pr.items:[];
@@ -214,9 +222,25 @@ $("snow").innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%
 
 renderGrid();renderBon();renderEdit();setMode(mode);
 
+function code(){return(($("code").value||"weihnachten").toLowerCase().replace(/[^a-z0-9_-]/g,"")||"weihnachten").slice(0,40)}
+function listen(){if(!fb)return;if(fbUnsub)fbUnsub();fbState=null;
+  fbUnsub=fb.D.onValue(fb.D.ref(fb.db,"kasse/"+code()),sn=>{const v=sn.val();fbState=v&&typeof v==="object"?v:null;showDisplay()},()=>{$("liveTxt").textContent="Firebase-Regeln fehlen – siehe Anleitung";$("dot").classList.remove("on")});
+  broadcast();showDisplay()}
+async function startFirebase(){
+  let cfg=null;try{cfg=typeof firebaseConfig!=="undefined"?firebaseConfig:null}catch(e){}
+  if(!cfg){$("liveTxt").textContent="Ohne Live-Verbindung – Kasse funktioniert trotzdem";return}
+  $("codeBox").hidden=false;$("code").value=ls.get("wk_code","weihnachten");
+  try{const base="https://www.gstatic.com/firebasejs/10.12.2/";
+    const [A,D]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-database.js")]);
+    const app=A.initializeApp(cfg,"kasse");fb={D,db:D.getDatabase(app)};
+    D.onValue(D.ref(fb.db,".info/connected"),sn=>{fbOn=!!sn.val();$("dot").classList.toggle("on",fbOn);showDisplay()});
+    listen();
+  }catch(e){fb=null;$("liveTxt").textContent="Firebase nicht erreichbar – Kasse funktioniert trotzdem"}
+}
+$("code").addEventListener("change",()=>{ls.set("wk_code",code());$("code").value=code();listen()});
 (async()=>{
   try{room=await claude.use("room")}catch(e){room=null}
-  if(!room){$("liveTxt").textContent="Live-Verbindung hier nicht verfügbar – Kasse funktioniert trotzdem";return}
+  if(!room){startFirebase();return}
   room.onConnection(c=>{$("dot").classList.toggle("on",c);if(c){setMode(mode)}else $("liveTxt").textContent="Verbinde …"},()=>{$("dot").classList.remove("on");$("liveTxt").textContent="Live-Verbindung nicht verfügbar – Kasse funktioniert trotzdem"});
   room.onPeers(()=>showDisplay(),()=>{});
   setMode(mode);

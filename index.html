@@ -39,7 +39,6 @@ header svg{flex:none}
 .modes button{background:transparent;color:#fff;padding:0 14px;font-weight:700}
 .modes button[aria-pressed=true]{background:var(--gold);color:#1b1405}
 .live{font-size:14px;display:flex;align-items:center;gap:6px;width:100%}
-#codeBox{margin-left:auto;display:flex;align-items:center;gap:6px}#codeBox[hidden]{display:none}#code{width:9.5em;font-size:16px;padding:4px 10px;border-radius:10px;border:0;min-height:36px;color:#14201b;background:#fff}
 .dot{width:10px;height:10px;border-radius:50%;background:#8a958f}
 .dot.on{background:#5fd38a;box-shadow:0 0 0 4px #5fd38a33}
 </style>
@@ -50,8 +49,7 @@ header svg{flex:none}
     <button id="mKasse" aria-pressed="true">Kasse</button>
     <button id="mAnzeige" aria-pressed="false">Kundenanzeige</button>
   </div>
-  <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span>
-    <label id="codeBox" hidden>Kassencode <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
+  <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span></div>
 </header>
 
 <style>
@@ -70,56 +68,68 @@ header svg{flex:none}
 .rows li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 .qty{display:flex;align-items:center;gap:4px}
 .qty button{width:36px;min-height:36px;background:var(--line);font-weight:800}
-.empty{color:var(--mute)}
+.empty{color:var(--mute)}.grid .empty{grid-column:1/-1;margin:8px 2px}
 .total{background:var(--pine);color:#fff;border-radius:16px;padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline}
 .total strong{font-size:clamp(34px,6vw,46px);line-height:1;color:var(--gold)}
-.pay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.pay button{background:var(--line);font-weight:700}
-.field{display:flex;gap:8px;align-items:center}
-.field input{flex:1;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);min-height:44px}
+.givenBox{border:2px dashed var(--line);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.gtop{display:flex;justify-content:space-between;align-items:baseline;font-weight:700}
+.gtop strong{font-size:26px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:8px}
+.chip{background:var(--line);border-radius:999px;min-height:32px;padding:0 10px;font-size:15px;font-weight:700}
+.coins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.coins button{font-weight:800;font-size:17px;min-height:52px}
+.coin{background:radial-gradient(circle at 35% 30%,#f7e7a6,#d9b44a);color:#3b2c06;border-radius:999px!important}
+.coin.cu{background:radial-gradient(circle at 35% 30%,#f3d0a8,#c4844a)}
+.note5{background:#8fb8a8;color:#0b2a20}.note10{background:#e3a1a1;color:#3b0f0f}.note20{background:#9fb8e3;color:#0f1f3b}.note50{background:#f0c07a;color:#3b2306}
+.gacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gacts button{background:var(--line);font-weight:700;font-size:15px}
+.back{color:var(--mute);font-size:15px;text-align:right;margin-top:-6px}
 .change{display:flex;justify-content:space-between;font-size:20px;font-weight:700}
 .change.bad{color:var(--red)}
 .next{background:var(--red);color:#fff;font-weight:800;font-size:18px}
 .next:disabled{opacity:.45;cursor:default}
-.btns2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
-.clear{background:var(--line);font-weight:700}
-.toast{font-size:15px;color:var(--mute);min-height:1.4em;text-align:center}
 @media(max-width:760px){#kasse{grid-template-columns:1fr}.bon{position:static}}
 </style>
 <main id="kasse">
   <section>
     <div class="grid" id="grid"></div>
-    <p class="note">Beispiel-Produkte – unten unter „Produkte bearbeiten“ kannst du sie ändern.</p>
 
     <style>
-    details.edit{margin-top:18px;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
-    details.edit summary{font-weight:700;cursor:pointer;min-height:32px}
+    .edit{grid-column:1/-1;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+    .edit h2{margin:0 0 4px;font-size:20px}
+    .addrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;margin-top:8px}
+    .addrow input{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px;min-height:44px}
+    .addrow button{background:var(--pine);color:#fff;font-weight:800;padding:0 14px}
+    #elist{margin-top:10px}
     .erow{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}
     .erow input{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px;min-height:44px}
     .del{background:var(--line);font-weight:800}
-    .ebtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-    .ebtns button{padding:0 14px;background:var(--line);font-weight:700}
     </style>
-    <details class="edit">
-      <summary>Produkte bearbeiten</summary>
-      <div id="elist"></div>
-      <div class="ebtns">
-        <button id="addP">+ Produkt hinzufügen</button>
-        <button id="resetP">Beispiele wiederherstellen</button>
-      </div>
-      <p class="note">Negativer Preis (z. B. -2,00) eignet sich für Pfand-Rückgabe. Änderungen werden auf diesem Gerät gespeichert.</p>
-    </details>
   </section>
 
   <aside class="bon" aria-live="polite">
     <h2>Bon</h2>
     <ul class="rows" id="rows"></ul>
     <div class="total"><span>Summe</span><strong class="num" id="sum">0,00 €</strong></div>
-    <div class="field"><label for="given">Gegeben</label><input id="given" inputmode="decimal" placeholder="0,00"></div>
-    <div class="pay" id="pay"></div>
+    <div class="givenBox">
+      <div class="gtop"><span>Kunde gibt</span><strong class="num" id="givenSum">0,00 €</strong></div>
+      <div class="chips" id="chips"></div>
+      <div class="coins" id="coins">
+        <button class="coin cu" data-c="50">50 ct</button><button class="coin" data-c="100">1 €</button><button class="coin" data-c="200">2 €</button><button class="note5" data-c="500">5 €</button>
+        <button class="note10" data-c="1000">10 €</button><button class="note20" data-c="2000">20 €</button><button class="note50" data-c="5000">50 €</button><button class="gacts-x" id="exact" style="background:var(--line);font-size:15px">Passend</button>
+      </div>
+      <div class="gacts"><button id="undo">↶ Zurück</button><button id="clrPaid">Gegeben löschen</button><button id="clrBon">Bon leeren</button></div>
+    </div>
     <div class="change" id="changeRow"><span>Rückgeld</span><span class="num" id="change">–</span></div>
+    <div class="back" id="backHow"></div>
     <button class="next" id="next">Nächster Kunde</button>
   </aside>
+    <div class="edit">
+      <h2>Produkte</h2>
+      <form class="addrow" id="addForm"><input id="newN" placeholder="Produktname" aria-label="Produktname" autocomplete="off"><input id="newP" placeholder="Preis" inputmode="decimal" aria-label="Preis" autocomplete="off"><button type="submit">Hinzufügen</button></form>
+      <div id="elist"></div>
+      <p class="note">Name und Preis kannst du in der Liste direkt ändern. Für Pfand-Rückgabe einen Minus-Preis eintragen (z. B. -2). Die Produkte bleiben auf diesem Gerät gespeichert.</p>
+    </div>
 </main>
 
 <style>
@@ -170,7 +180,7 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
 
 <script>
 {
-const DEF=[["Glühwein",3.5],["Kinderpunsch",2.5],["Bratwurst im Brötchen",3.5],["Waffel",2.5],["Plätzchentüte",3],["Lebkuchenherz",4],["Tassenpfand",2],["Pfand zurück",-2]];
+const DEF=[];
 const $=id=>document.getElementById(id);
 const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const parse=s=>{const n=parseFloat(String(s).replace(/\s|€/g,"").replace(",","."));return isFinite(n)?n:NaN};
@@ -178,52 +188,60 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let prods=ls.get("wk_prods",null)||DEF.map(([n,p],i)=>({id:"p"+i,n,p}));
-let cart={};let given="";let mode=ls.get("wk_mode","kasse");if(mode!=="anzeige")mode="kasse";let room=null;
+let cart={};let given="";let paid=[];let mode=ls.get("wk_mode","kasse");if(mode!=="anzeige")mode="kasse";let room=null;
 
 function total(){return prods.reduce((s,p)=>s+(cart[p.id]||0)*p.p,0)}
 function items(){return prods.filter(p=>cart[p.id]).map(p=>({n:p.n,q:cart[p.id],p:p.p}))}
 
 function renderGrid(){
+  if(!prods.length){$("grid").innerHTML=`<p class="empty">Noch keine Produkte. Trag sie unten bei „Produkte“ ein.</p>`;return}
   $("grid").innerHTML=prods.map(p=>`<button class="prod${p.p<0?" neg":""}" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><span class="num">${eur(p.p)}</span>${cart[p.id]?`<em class="badge">${cart[p.id]}</em>`:""}</button>`).join("");
 }
 function renderBon(){
   const it=prods.filter(p=>cart[p.id]);
   $("rows").innerHTML=it.length?it.map(p=>`<li><span>${esc(p.n)}</span><span class="qty"><button data-dec="${esc(p.id)}" aria-label="weniger">−</button><b>${cart[p.id]}</b><button data-inc="${esc(p.id)}" aria-label="mehr">+</button></span><span class="num">${eur(cart[p.id]*p.p)}</span></li>`).join(""):`<li class="empty">Noch nichts ausgewählt – tippe links auf ein Produkt.</li>`;
   const t=total();$("sum").textContent=eur(t);
-  const g=parse(given);const ch=$("changeRow");
-  if(given===""||isNaN(g)){$("change").textContent="–";ch.classList.remove("bad")}
-  else{const d=g-t;$("change").textContent=d<0?"fehlen "+eur(-d):eur(d);ch.classList.toggle("bad",d<0)}
-  const quick=[5,10,20,50].filter(v=>v>=t||t<=0).slice(0,4);
-  $("pay").innerHTML=[5,10,20,50].map(v=>`<button data-g="${v}">${v} €</button>`).join("");
+  const gc=paid.reduce((a,b)=>a+b,0);given=paid.length?String(gc/100):"";
+  $("givenSum").textContent=eur(gc/100);
+  $("chips").innerHTML=paid.map((c,i)=>`<button class="chip" data-rm="${i}" aria-label="entfernen">${c<100?c+" ct":c/100+" €"} ×</button>`).join("");
+  const ch=$("changeRow");const tc=Math.round(t*100);
+  if(!paid.length){$("change").textContent="–";ch.classList.remove("bad");$("backHow").textContent=""}
+  else{const d=gc-tc;$("change").textContent=d<0?"fehlen "+eur(-d/100):eur(d/100);ch.classList.toggle("bad",d<0);$("backHow").textContent=d>0?"Zurückgeben: "+split(d):""}
 }
+function split(c){const v=[5000,2000,1000,500,200,100,50,20,10,5,2,1],out=[];for(const x of v){const n=Math.floor(c/x);if(n){c-=n*x;out.push((n>1?n+"× ":"")+(x<100?x+" ct":x/100+" €"))}}return out.join(" + ")}
 function renderEdit(){
   $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${esc(p.p.toFixed(2).replace(".",","))}"><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
 }
 function update(){renderGrid();renderBon();broadcast()}
 
 let fb=null,fbState=null,fbOn=false,fbUnsub=null;
-function state(){const g=parse(given),t=total();return{total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),ts:Date.now()}}
+function state(){const g=parse(given),t=total();return{total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),given:paid.length?paid.reduce((a,b)=>a+b,0):null,ts:Date.now()}}
 function broadcast(){
   if(fb&&mode==="kasse"){fb.D.set(fb.D.ref(fb.db,"kasse/"+code()),state()).catch(()=>{})}
   if(!room||mode!=="kasse")return;
   const g=parse(given);const t=total();
-  room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),ts:Date.now()}).catch(()=>{});
+  room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),given:paid.length?paid.reduce((a,b)=>a+b,0):null,ts:Date.now()}).catch(()=>{});
 }
 
 $("grid").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;cart[b.dataset.id]=(cart[b.dataset.id]||0)+1;update()});
 $("rows").addEventListener("click",e=>{const i=e.target.closest("[data-inc]"),d=e.target.closest("[data-dec]");
   if(i)cart[i.dataset.inc]++;if(d){cart[d.dataset.dec]--;if(cart[d.dataset.dec]<=0)delete cart[d.dataset.dec]}update()});
-$("given").addEventListener("input",e=>{given=e.target.value.trim();renderBon();broadcast()});
-$("pay").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;given=b.dataset.g;$("given").value=given;renderBon();broadcast()});
-$("next").addEventListener("click",()=>{cart={};given="";$("given").value="";update()});
+$("coins").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;paid.push(+b.dataset.c);renderBon();broadcast()});
+$("exact").addEventListener("click",()=>{const tc=Math.round(total()*100);if(tc<=0)return;paid=[tc];renderBon();broadcast()});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;paid.splice(+b.dataset.rm,1);renderBon();broadcast()});
+$("undo").addEventListener("click",()=>{paid.pop();renderBon();broadcast()});
+$("clrPaid").addEventListener("click",()=>{paid=[];renderBon();broadcast()});
+$("clrBon").addEventListener("click",()=>{cart={};paid=[];update()});
+$("next").addEventListener("click",()=>{cart={};paid=[];update()});
 
 function saveProds(){ls.set("wk_prods",prods);renderGrid();renderBon();broadcast()}
 $("elist").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.en){const p=prods.find(x=>x.id===t.dataset.en);if(p){p.n=t.value;saveProds()}}
   if(t.dataset.ep){const p=prods.find(x=>x.id===t.dataset.ep);const v=parse(t.value);if(p&&!isNaN(v)){p.p=v;saveProds()}}});
 $("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;prods=prods.filter(p=>p.id!==b.dataset.del);delete cart[b.dataset.del];saveProds();renderEdit()});
-$("addP").addEventListener("click",()=>{prods.push({id:"p"+Date.now(),n:"Neues Produkt",p:1});saveProds();renderEdit()});
-$("resetP").addEventListener("click",()=>{prods=DEF.map(([n,p],i)=>({id:"p"+i,n,p}));cart={};saveProds();renderEdit()});
+$("addForm").addEventListener("submit",e=>{e.preventDefault();const n=$("newN").value.trim(),v=parse($("newP").value);
+  if(!n){$("newN").focus();return}if(isNaN(v)){$("newP").focus();return}
+  prods.push({id:"p"+Date.now(),n:n.slice(0,40),p:Math.round(v*100)/100});$("newN").value="";$("newP").value="";saveProds();renderEdit();$("newN").focus()});
 
 function setMode(m){mode=m;wake(m==="anzeige");if(typeof fsUpdate==="function")fsUpdate();if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
   $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");
@@ -253,7 +271,7 @@ function showDisplay(){
   const pr=k.presence;$("bigSum").textContent=eur(pr.total/100);fitSum();
   const its=Array.isArray(pr.items)?pr.items:[];
   $("dItems").innerHTML=its.map(i=>`<li><span>${esc(Number(i.q)||0)} × ${esc(i.n)}</span><span class="num">${esc(eur((Number(i.q)||0)*(Number(i.p)||0)/100))}</span></li>`).join("");
-  $("dChange").textContent=typeof pr.change==="number"?(pr.change<0?"Es fehlen noch "+eur(-pr.change/100):"Rückgeld: "+eur(pr.change/100)):"";
+  $("dChange").textContent=typeof pr.change==="number"?(typeof pr.given==="number"?"Gegeben: "+eur(pr.given/100)+" · ":"")+(pr.change<0?"Es fehlen noch "+eur(-pr.change/100):"Rückgeld: "+eur(pr.change/100)):"";
 }
 
 let wl=null;
@@ -275,14 +293,13 @@ $("snow").innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%
 
 renderGrid();renderBon();renderEdit();setMode(mode);
 
-function code(){return(($("code").value||"weihnachten").toLowerCase().replace(/[^a-z0-9_-]/g,"")||"weihnachten").slice(0,40)}
+function code(){return "weihnachten"}
 function listen(){if(!fb)return;if(fbUnsub)fbUnsub();fbState=null;
   fbUnsub=fb.D.onValue(fb.D.ref(fb.db,"kasse/"+code()),sn=>{const v=sn.val();fbState=v&&typeof v==="object"?v:null;showDisplay()},()=>{$("liveTxt").textContent="Firebase-Regeln fehlen – siehe Anleitung";$("dot").classList.remove("on")});
   broadcast();showDisplay()}
 async function startFirebase(){
   let cfg=null;try{cfg=typeof firebaseConfig!=="undefined"?firebaseConfig:null}catch(e){}
   if(!cfg){$("liveTxt").textContent="Ohne Live-Verbindung – Kasse funktioniert trotzdem";return}
-  $("codeBox").hidden=false;$("code").value=ls.get("wk_code","weihnachten");
   try{const base="https://www.gstatic.com/firebasejs/10.12.2/";
     const [A,D]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-database.js")]);
     const app=A.initializeApp(cfg,"kasse");fb={D,db:D.getDatabase(app)};
@@ -290,7 +307,6 @@ async function startFirebase(){
     listen();
   }catch(e){fb=null;$("liveTxt").textContent="Firebase nicht erreichbar – Kasse funktioniert trotzdem"}
 }
-$("code").addEventListener("change",()=>{ls.set("wk_code",code());$("code").value=code();listen()});
 (async()=>{
   try{room=await claude.use("room")}catch(e){room=null}
   if(!room){startFirebase();return}

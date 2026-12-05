@@ -1,13 +1,12 @@
-// GlasChat – Firebase-Daten
+// Weihnachtsaktion Kasse – Firebase-Daten (eigenes Projekt "kasse")
 // Diese Datei liegt im GitHub-Repo neben der index.html.
 // Bei Updates musst du sie NICHT neu anlegen.
 const firebaseConfig = {
-  apiKey: "AIzaSyB7T4bNd-DEf9Wlkrkls68HO8xxsehO2R0",
-  authDomain: "online-chat-9b7f4.firebaseapp.com",
-  databaseURL: "https://online-chat-9b7f4-default-rtdb.europe-west1.firebasedatabase.app/",
-  projectId: "online-chat-9b7f4",
-  storageBucket: "online-chat-9b7f4.firebasestorage.app",
-  messagingSenderId: "897674811596",
-  appId: "1:897674811596:web:850dbedd5fad5cc3028a69",
-  measurementId: "G-PP99EJXK60"
+  apiKey: "AIzaSyClwROYnqGeoPSlEVUd9iKB17zF6mghIPU",
+  authDomain: "kasse-a4a9f.firebaseapp.com",
+  databaseURL: "https://kasse-a4a9f-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "kasse-a4a9f",
+  storageBucket: "kasse-a4a9f.firebasestorage.app",
+  messagingSenderId: "992183448599",
+  appId: "1:992183448599:web:dbd7a4d199c1db42ab1852"
 };

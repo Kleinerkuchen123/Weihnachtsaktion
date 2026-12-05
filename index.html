@@ -49,6 +49,7 @@ header svg{flex:none}
   <div class="modes" role="group" aria-label="Ansicht">
     <button id="mKasse" aria-pressed="true">Kasse</button>
     <button id="mAnzeige" aria-pressed="false">Kundenanzeige</button>
+    <button id="mUmsatz" aria-pressed="false">Umsatz</button>
   </div>
   <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span>
     <label id="codeBox" hidden>Kassencode <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></label></div>
@@ -80,6 +81,10 @@ header svg{flex:none}
 .change{display:flex;justify-content:space-between;font-size:20px;font-weight:700}
 .change.bad{color:var(--red)}
 .next{background:var(--red);color:#fff;font-weight:800;font-size:18px}
+.next:disabled{opacity:.45;cursor:default}
+.btns2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.clear{background:var(--line);font-weight:700}
+.toast{font-size:15px;color:var(--mute);min-height:1.4em;text-align:center}
 @media(max-width:760px){#kasse{grid-template-columns:1fr}.bon{position:static}}
 </style>
 <main id="kasse">
@@ -114,7 +119,8 @@ header svg{flex:none}
     <div class="field"><label for="given">Gegeben</label><input id="given" inputmode="decimal" placeholder="0,00"></div>
     <div class="pay" id="pay"></div>
     <div class="change" id="changeRow"><span>Rückgeld</span><span class="num" id="change">–</span></div>
-    <button class="next" id="next">Nächster Kunde</button>
+    <div class="btns2"><button class="next" id="next">Bezahlt ✓</button><button class="clear" id="clear">Bon leeren</button></div>
+    <div class="toast" id="toast"></div>
   </aside>
 </main>
 
@@ -159,6 +165,43 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
     <div class="turn">Tipp: Handy quer halten</div>
   </div>
   <ul id="dItems"></ul>
+</section>
+
+<style>
+#umsatz{display:none;padding:18px max(4vw,14px) 40px;max-width:1240px;margin:0 auto}
+body.stats #umsatz{display:block}body.stats #kasse,body.stats #anzeige{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kpi{background:var(--pine);color:#fff;border-radius:20px;padding:16px 18px}
+.kpi.alt{background:var(--panel);color:var(--ink);border:2px solid var(--line)}
+.kpi small{display:block;font-size:15px;opacity:.85}
+.kpi strong{display:block;font-size:clamp(34px,6vw,52px);line-height:1.05;color:var(--gold)}
+.kpi.alt strong{color:var(--ink)}
+#umsatz h2{font-size:22px;margin:26px 0 8px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:16px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:14px;color:var(--mute);font-weight:700}
+td.r,th.r{text-align:right}
+.bar{height:6px;border-radius:3px;background:var(--red);margin-top:4px}
+.sale{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sale span{color:var(--mute);font-size:14px}
+.sale button{background:var(--line);font-size:14px;padding:0 12px;min-height:36px}
+.danger{margin-top:22px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.danger button{background:var(--line);font-weight:700;padding:0 14px}
+.danger button.red{background:var(--red);color:#fff}
+.src{color:var(--mute);font-size:14px;margin:8px 0 0}
+</style>
+<section id="umsatz">
+  <div class="kpis">
+    <div class="kpi"><small>Umsatz insgesamt</small><strong class="num" id="uSum">0,00 €</strong></div>
+    <div class="kpi alt"><small>Verkaufte Produkte</small><strong class="num" id="uCnt">0</strong></div>
+    <div class="kpi alt"><small>Verkäufe (Kunden)</small><strong class="num" id="uSales">0</strong></div>
+  </div>
+  <p class="src" id="uSrc"></p>
+  <h2>Pro Produkt</h2>
+  <table class="stack"><thead><tr><th>Produkt</th><th class="r">Anzahl</th><th class="r">Umsatz</th></tr></thead><tbody id="uTab"></tbody></table>
+  <h2>Letzte Verkäufe</h2>
+  <div id="uList"></div>
+  <div class="danger"><button id="uReset">Alles zurücksetzen …</button><span id="uConfirm" hidden>Wirklich alle Verkäufe löschen? <button class="red" id="uYes">Ja, löschen</button> <button id="uNo">Abbrechen</button></span></div>
 </section>
 
 <script>
@@ -208,7 +251,39 @@ $("rows").addEventListener("click",e=>{const i=e.target.closest("[data-inc]"),d=
   if(i)cart[i.dataset.inc]++;if(d){cart[d.dataset.dec]--;if(cart[d.dataset.dec]<=0)delete cart[d.dataset.dec]}update()});
 $("given").addEventListener("input",e=>{given=e.target.value.trim();renderBon();broadcast()});
 $("pay").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;given=b.dataset.g;$("given").value=given;renderBon();broadcast()});
-$("next").addEventListener("click",()=>{cart={};given="";$("given").value="";update()});
+let sales={};let salesUnsub=null;
+const salesPath=()=>"kasse/"+code()+"_umsatz";
+function loadLocalSales(){const a=ls.get("wk_sales",{});sales=a&&typeof a==="object"?a:{}}
+loadLocalSales();
+function toast(t){$("toast").textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>{$("toast").textContent=""},3000)}
+$("next").addEventListener("click",()=>{
+  const it=items();if(!it.length){toast("Der Bon ist leer.");return}
+  const sale={total:Math.round(total()*100),items:it.map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),ts:Date.now()};
+  if(fb){fb.D.push(fb.D.ref(fb.db,salesPath()),sale).catch(()=>toast("Speichern fehlgeschlagen – Firebase-Regeln prüfen"))}
+  else{sales["l"+sale.ts]=sale;ls.set("wk_sales",sales);renderStats()}
+  toast("Verkauf gespeichert: "+eur(sale.total/100));
+  cart={};given="";$("given").value="";update()});
+$("clear").addEventListener("click",()=>{cart={};given="";$("given").value="";update()});
+function listenSales(){if(!fb)return;if(salesUnsub)salesUnsub();sales={};
+  salesUnsub=fb.D.onValue(fb.D.ref(fb.db,salesPath()),sn=>{const v=sn.val();sales=v&&typeof v==="object"?v:{};renderStats()},()=>{});}
+function renderStats(){
+  const list=Object.entries(sales).filter(([k,v])=>v&&typeof v.total==="number").sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
+  let sum=0,cnt=0;const per={};
+  for(const[,v]of list){sum+=v.total;for(const i of Array.isArray(v.items)?v.items:[]){const q=Number(i.q)||0,p=Number(i.p)||0,n=String(i.n||"?");
+    if(p>=0)cnt+=q;const o=per[n]||(per[n]={q:0,s:0});o.q+=q;o.s+=q*p}}
+  $("uSum").textContent=eur(sum/100);$("uCnt").textContent=cnt.toLocaleString("de-DE");$("uSales").textContent=list.length.toLocaleString("de-DE");
+  $("uSrc").textContent=fb?"Live aus Firebase · Kassencode „"+code()+"“ – auf allen Geräten gleich":"Nur auf diesem Gerät gespeichert";
+  const rows=Object.entries(per).sort((a,b)=>b[1].s-a[1].s);const mx=Math.max(1,...rows.map(r=>Math.abs(r[1].s)));
+  $("uTab").innerHTML=rows.length?rows.map(([n,o])=>`<tr><td>${esc(n)}<div class="bar" style="width:${Math.round(Math.abs(o.s)/mx*100)}%"></div></td><td class="r num">${o.q}</td><td class="r num">${eur(o.s/100)}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">Noch keine Verkäufe. Tippe an der Kasse auf „Bezahlt ✓“.</td></tr>`;
+  $("uList").innerHTML=list.slice(0,30).map(([k,v])=>{const d=new Date(v.ts||0);const t=d.toLocaleString("de-DE",{weekday:"short",hour:"2-digit",minute:"2-digit"});
+    const desc=(Array.isArray(v.items)?v.items:[]).map(i=>(Number(i.q)||0)+"× "+String(i.n||"")).join(", ");
+    return `<div class="sale"><div><b class="num">${eur(v.total/100)}</b> <span>${esc(t)}</span><br><span>${esc(desc)}</span></div><button data-storno="${esc(k)}">Storno</button></div>`}).join("");}
+$("uList").addEventListener("click",e=>{const b=e.target.closest("[data-storno]");if(!b)return;const k=b.dataset.storno;
+  if(fb){fb.D.remove(fb.D.ref(fb.db,salesPath()+"/"+k)).catch(()=>{})}else{delete sales[k];ls.set("wk_sales",sales);renderStats()}});
+$("uReset").addEventListener("click",()=>{$("uConfirm").hidden=false});
+$("uNo").addEventListener("click",()=>{$("uConfirm").hidden=true});
+$("uYes").addEventListener("click",()=>{$("uConfirm").hidden=true;
+  if(fb){fb.D.remove(fb.D.ref(fb.db,salesPath())).catch(()=>{})}else{sales={};ls.set("wk_sales",sales);renderStats()}});
 
 function saveProds(){ls.set("wk_prods",prods);renderGrid();renderBon();broadcast()}
 $("elist").addEventListener("input",e=>{const t=e.target;
@@ -218,14 +293,16 @@ $("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");i
 $("addP").addEventListener("click",()=>{prods.push({id:"p"+Date.now(),n:"Neues Produkt",p:1});saveProds();renderEdit()});
 $("resetP").addEventListener("click",()=>{prods=DEF.map(([n,p],i)=>({id:"p"+i,n,p}));cart={};saveProds();renderEdit()});
 
-function setMode(m){mode=m;wake(m==="anzeige");if(typeof fsUpdate==="function")fsUpdate();if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
-  $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");
-  if(room)room.presence(m==="kasse"?{role:"kasse"}:{role:"anzeige",total:null,items:null,change:null}).then(broadcast).catch(()=>{});
+function setMode(m){mode=m;wake(m==="anzeige");if(typeof fsUpdate==="function")fsUpdate();if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");document.body.classList.toggle("stats",m==="umsatz");if(m==="umsatz")renderStats();
+  $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");$("mUmsatz").setAttribute("aria-pressed",m==="umsatz");
+  if(room)room.presence(m==="kasse"?{role:"kasse"}:{role:m,total:null,items:null,change:null}).then(broadcast).catch(()=>{});
   showDisplay();}
 $("mKasse").addEventListener("click",()=>setMode("kasse"));
 $("mAnzeige").addEventListener("click",()=>setMode("anzeige"));
+$("mUmsatz").addEventListener("click",()=>setMode("umsatz"));
 
 function showDisplay(){
+  if(mode==="umsatz"){$("liveTxt").textContent=fb?(fbOn?"Online – Umsatz wird live aktualisiert":"Verbinde mit Firebase …"):"Umsatz von diesem Gerät";return}
   const list=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="kasse"&&typeof p.presence.total==="number"):[];
   list.sort((a,b)=>(b.presence.ts||0)-(a.presence.ts||0));
   let k=list[0];
@@ -266,7 +343,7 @@ renderGrid();renderBon();renderEdit();setMode(mode);
 function code(){return(($("code").value||"weihnachten").toLowerCase().replace(/[^a-z0-9_-]/g,"")||"weihnachten").slice(0,40)}
 function listen(){if(!fb)return;if(fbUnsub)fbUnsub();fbState=null;
   fbUnsub=fb.D.onValue(fb.D.ref(fb.db,"kasse/"+code()),sn=>{const v=sn.val();fbState=v&&typeof v==="object"?v:null;showDisplay()},()=>{$("liveTxt").textContent="Firebase-Regeln fehlen – siehe Anleitung";$("dot").classList.remove("on")});
-  broadcast();showDisplay()}
+  listenSales();broadcast();showDisplay()}
 async function startFirebase(){
   let cfg=null;try{cfg=typeof firebaseConfig!=="undefined"?firebaseConfig:null}catch(e){}
   if(!cfg){$("liveTxt").textContent="Ohne Live-Verbindung – Kasse funktioniert trotzdem";return}

@@ -240,7 +240,9 @@ function update(){renderGrid();renderBon();broadcast()}
 let fb=null,fbState=null,fbOn=false,fbUnsub=null;
 function state(){const g=parse(given),t=total();return{total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),given:paid.length?paid.reduce((a,b)=>a+b,0):null,ts:Date.now()}}
 function broadcast(){
-  if(fb&&mode==="kasse"){fb.D.set(fb.D.ref(fb.db,"kasse/"+code()),state()).catch(()=>{})}
+  if(fb&&mode==="kasse"){const rf=fb.D.ref(fb.db,"kasse/"+code());
+    if(!items().length&&!paid.length)fb.D.remove(rf).catch(()=>{});else fb.D.set(rf,state()).catch(()=>{});
+    if(!fb.od){fb.od=true;try{fb.D.onDisconnect(rf).remove()}catch(e){}}}
   if(!room||mode!=="kasse")return;
   const g=parse(given);const t=total();
   room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),given:paid.length?paid.reduce((a,b)=>a+b,0):null,ts:Date.now()}).catch(()=>{});

@@ -170,7 +170,7 @@ body.show #anzeige{display:flex}body.show #kasse{display:none}
 #dItems{list-style:none;padding:0;margin:0;font-size:20px;width:min(520px,100%);text-align:left}
 #dItems li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ffffff22;padding:4px 0}
 #dChange{font-size:26px;font-weight:700}
-#dWait{font-size:18px;opacity:.8;max-width:420px}
+#dWait{display:none!important}
 .dl{display:flex;flex-direction:column;align-items:center;gap:10px}
 #fsBtn{position:absolute;top:12px;right:12px;z-index:2;background:#ffffff26;color:#fff;font-weight:700;padding:0 14px;display:flex;align-items:center;gap:8px}
 #fsHint{position:absolute;top:64px;right:12px;left:12px;z-index:2;background:#000c;color:#fff;border-radius:14px;padding:12px 14px;font-size:16px;text-align:left}
@@ -201,7 +201,7 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
     <div class="lbl">Zu zahlen</div>
     <div id="bigSum" class="num">0,00 €</div>
     <div id="dChange"></div>
-    <div id="dWait">Öffne diese Seite auf einem zweiten Gerät und wähle dort „Kasse“. Die Summe erscheint dann hier live.</div>
+    <div id="dWait" hidden></div>
     <div class="turn">Tipp: Handy quer halten</div>
   </div>
   <ul id="dItems"></ul>

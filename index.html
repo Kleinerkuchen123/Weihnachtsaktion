@@ -134,6 +134,28 @@ header svg{flex:none}
 </main>
 
 <style>
+#dlg{position:fixed;inset:0;z-index:50;background:#0009;display:grid;place-items:center;padding:16px}
+#dlg[hidden]{display:none}
+.dbox{background:var(--panel);color:var(--ink);border-radius:22px;padding:18px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
+.dbox h3{margin:0;font-size:22px}
+#dlgQ{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#dlgQ button{background:var(--line);font-weight:800;font-size:17px;min-height:52px}
+#dlgF{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#dlgF input{font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);min-height:48px}
+#dlgF button{background:var(--pine);color:#fff;font-weight:800;padding:0 18px}
+#dlgX{background:var(--line);font-weight:700}
+.spn{color:var(--mute);font-size:13px}
+</style>
+<div id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dbox">
+    <h3 id="dlgT">Spende</h3>
+    <div id="dlgQ"><button data-dv="100">1 €</button><button data-dv="200">2 €</button><button data-dv="300">3 €</button><button data-dv="500">5 €</button><button data-dv="1000">10 €</button></div>
+    <form id="dlgF"><input id="dlgIn" inputmode="decimal" placeholder="Anderer Betrag" aria-label="Betrag"><button type="submit">OK</button></form>
+    <button id="dlgX" type="button">Abbrechen</button>
+  </div>
+</div>
+
+<style>
 #anzeige{display:none;min-height:calc(100vh - 110px);background:radial-gradient(120% 80% at 50% 0%,#1b5a44,var(--pine) 60%,#08231b);color:#fff;padding:24px max(5vw,16px);flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;position:relative;overflow:hidden}
 body.show #anzeige{display:flex}body.show #kasse{display:none}
 #anzeige .lbl{font-size:22px;opacity:.85}
@@ -181,26 +203,26 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
 
 <script>
 {
-const DEF=[];
+const DEF=[["Tasse Kaffee",2],["Tasse Kakao",2],["Kakao mit Topping",2.5],["Waffel natur / Puderzucker",2.5],["Waffel Nougat / Konfitüre",3],["Plätzchentüte",0,1]];
 const $=id=>document.getElementById(id);
 const eur=v=>(Math.round(v*100)/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const parse=s=>{const n=parseFloat(String(s).replace(/\s|€/g,"").replace(",","."));return isFinite(n)?n:NaN};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let prods=ls.get("wk_prods",null)||DEF.map(([n,p],i)=>({id:"p"+i,n,p}));
+let prods=ls.get("wk_prods2",null)||DEF.map(([n,p,sp],i)=>sp?{id:"p"+i,n,p,sp:true}:{id:"p"+i,n,p});let don=[];let donFor=null;
 let cart={};let given="";let paid=[];let mode=ls.get("wk_mode","kasse");if(mode!=="anzeige")mode="kasse";let room=null;
 
-function total(){return prods.reduce((s,p)=>s+(cart[p.id]||0)*p.p,0)}
-function items(){return prods.filter(p=>cart[p.id]).map(p=>({n:p.n,q:cart[p.id],p:p.p}))}
+function total(){return prods.reduce((s,p)=>s+(p.sp?0:(cart[p.id]||0)*p.p),0)+don.reduce((a,d)=>a+d.c,0)/100}
+function items(){return prods.filter(p=>!p.sp&&cart[p.id]).map(p=>({n:p.n,q:cart[p.id],p:p.p})).concat(don.map(d=>({n:d.n+" (Spende)",q:1,p:d.c/100})))}
 
 function renderGrid(){
   if(!prods.length){$("grid").innerHTML=`<p class="empty">Noch keine Produkte. Trag sie unten bei „Produkte“ ein.</p>`;return}
-  $("grid").innerHTML=prods.map(p=>`<button class="prod${p.p<0?" neg":""}" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><span class="num">${eur(p.p)}</span>${cart[p.id]?`<em class="badge">${cart[p.id]}</em>`:""}</button>`).join("");
+  $("grid").innerHTML=prods.map(p=>`<button class="prod${p.p<0?" neg":""}" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><span class="num">${p.sp?"auf Spendenbasis":eur(p.p)}</span>${(p.sp?don.filter(d=>d.id===p.id).length:cart[p.id])?`<em class="badge">${p.sp?don.filter(d=>d.id===p.id).length:cart[p.id]}</em>`:""}</button>`).join("");
 }
 function renderBon(){
-  const it=prods.filter(p=>cart[p.id]);
-  $("rows").innerHTML=it.length?it.map(p=>`<li><span>${esc(p.n)}</span><span class="qty"><button data-dec="${esc(p.id)}" aria-label="weniger">−</button><b>${cart[p.id]}</b><button data-inc="${esc(p.id)}" aria-label="mehr">+</button></span><span class="num">${eur(cart[p.id]*p.p)}</span></li>`).join(""):`<li class="empty">Noch nichts ausgewählt – tippe links auf ein Produkt.</li>`;
+  const it=prods.filter(p=>!p.sp&&cart[p.id]);
+  $("rows").innerHTML=(it.length||don.length)?it.map(p=>`<li><span>${esc(p.n)}</span><span class="qty"><button data-dec="${esc(p.id)}" aria-label="weniger">−</button><b>${cart[p.id]}</b><button data-inc="${esc(p.id)}" aria-label="mehr">+</button></span><span class="num">${eur(cart[p.id]*p.p)}</span></li>`).join("")+don.map((d,i)=>`<li><span>${esc(d.n)} <small class="spn">Spende</small></span><span class="qty"><button data-drm="${i}" aria-label="entfernen">×</button></span><span class="num">${eur(d.c/100)}</span></li>`).join(""):`<li class="empty">Noch nichts ausgewählt – tippe links auf ein Produkt.</li>`;
   const t=total();$("sum").textContent=eur(t);
   const gc=paid.reduce((a,b)=>a+b,0);given=paid.length?String(gc/100):"";
   $("givenSum").textContent=eur(gc/100);
@@ -211,7 +233,7 @@ function renderBon(){
 }
 function split(c){const v=[5000,2000,1000,500,200,100,50,20,10,5,2,1],out=[];for(const x of v){const n=Math.floor(c/x);if(n){c-=n*x;out.push((n>1?n+"× ":"")+(x<100?x+" ct":x/100+" €"))}}return out.join(" + ")}
 function renderEdit(){
-  $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${esc(p.p.toFixed(2).replace(".",","))}"><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
+  $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${p.sp?"Spende":esc(p.p.toFixed(2).replace(".",","))}"${p.sp?" disabled":""}><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
 }
 function update(){renderGrid();renderBon();broadcast()}
 
@@ -224,22 +246,28 @@ function broadcast(){
   room.presence({role:"kasse",total:Math.round(t*100),items:items().slice(0,20).map(i=>({n:String(i.n).slice(0,40),q:i.q,p:Math.round(i.p*100)})),change:given===""||isNaN(g)?null:Math.round((g-t)*100),given:paid.length?paid.reduce((a,b)=>a+b,0):null,ts:Date.now()}).catch(()=>{});
 }
 
-$("grid").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;cart[b.dataset.id]=(cart[b.dataset.id]||0)+1;update()});
-$("rows").addEventListener("click",e=>{const i=e.target.closest("[data-inc]"),d=e.target.closest("[data-dec]");
+$("grid").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;{const pp=prods.find(x=>x.id===b.dataset.id);if(pp&&pp.sp){openDon(pp);return}}cart[b.dataset.id]=(cart[b.dataset.id]||0)+1;update()});
+$("rows").addEventListener("click",e=>{const dr=e.target.closest("[data-drm]");if(dr){don.splice(+dr.dataset.drm,1);update();return}const i=e.target.closest("[data-inc]"),d=e.target.closest("[data-dec]");
   if(i)cart[i.dataset.inc]++;if(d){cart[d.dataset.dec]--;if(cart[d.dataset.dec]<=0)delete cart[d.dataset.dec]}update()});
 $("coins").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;paid.push(+b.dataset.c);renderBon();broadcast()});
 $("exact").addEventListener("click",()=>{const tc=Math.round(total()*100);if(tc<=0)return;paid=[tc];renderBon();broadcast()});
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;paid.splice(+b.dataset.rm,1);renderBon();broadcast()});
 $("undo").addEventListener("click",()=>{paid.pop();renderBon();broadcast()});
 $("clrPaid").addEventListener("click",()=>{paid=[];renderBon();broadcast()});
-$("clrBon").addEventListener("click",()=>{cart={};paid=[];update()});
-$("next").addEventListener("click",()=>{cart={};paid=[];update()});
+$("clrBon").addEventListener("click",()=>{cart={};paid=[];don=[];update()});
+$("next").addEventListener("click",()=>{cart={};paid=[];don=[];update()});
+function openDon(p){donFor=p;$("dlgT").textContent=p.n+" – Spende";$("dlgIn").value="";$("dlg").hidden=false}
+function addDon(c){if(!donFor||!(c>0))return;don.push({id:donFor.id,n:donFor.n,c:Math.round(c)});$("dlg").hidden=true;update()}
+$("dlgQ").addEventListener("click",e=>{const b=e.target.closest("[data-dv]");if(b)addDon(+b.dataset.dv)});
+$("dlgF").addEventListener("submit",e=>{e.preventDefault();const v=parse($("dlgIn").value);if(isNaN(v)||v<=0){$("dlgIn").focus();return}addDon(v*100)});
+$("dlgX").addEventListener("click",()=>{$("dlg").hidden=true});
+$("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")$("dlg").hidden=true});
 
-function saveProds(){ls.set("wk_prods",prods);renderGrid();renderBon();broadcast()}
+function saveProds(){ls.set("wk_prods2",prods);renderGrid();renderBon();broadcast()}
 $("elist").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.en){const p=prods.find(x=>x.id===t.dataset.en);if(p){p.n=t.value;saveProds()}}
   if(t.dataset.ep){const p=prods.find(x=>x.id===t.dataset.ep);const v=parse(t.value);if(p&&!isNaN(v)){p.p=v;saveProds()}}});
-$("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;prods=prods.filter(p=>p.id!==b.dataset.del);delete cart[b.dataset.del];saveProds();renderEdit()});
+$("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;prods=prods.filter(p=>p.id!==b.dataset.del);don=don.filter(d=>d.id!==b.dataset.del);delete cart[b.dataset.del];saveProds();renderEdit()});
 $("addForm").addEventListener("submit",e=>{e.preventDefault();const n=$("newN").value.trim(),v=parse($("newP").value);
   if(!n){$("newN").focus();return}if(isNaN(v)){$("newP").focus();return}
   prods.push({id:"p"+Date.now(),n:n.slice(0,40),p:Math.round(v*100)/100});$("newN").value="";$("newP").value="";saveProds();renderEdit();$("newN").focus()});

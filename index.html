@@ -49,6 +49,7 @@ header svg{flex:none}
   <div class="modes" role="group" aria-label="Ansicht">
     <button id="mKasse" aria-pressed="true">Kasse</button>
     <button id="mAnzeige" aria-pressed="false">Kundenanzeige</button>
+    <button id="mFert" aria-pressed="false">Fertigung</button>
   </div>
   <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Verbinde …</span></div>
 </header>
@@ -89,6 +90,9 @@ header svg{flex:none}
 .change.bad{color:var(--red)}
 .next{background:var(--red);color:#fff;font-weight:800;font-size:18px}
 .next:disabled{opacity:.45;cursor:default}
+.sent{min-height:24px;text-align:center;font-weight:700;color:var(--pine)}
+:root[data-theme=dark] .sent{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sent{color:var(--gold)}}
 @media(max-width:760px){#kasse{grid-template-columns:1fr}.bon{position:static}}
 </style>
 <main id="kasse">
@@ -102,7 +106,9 @@ header svg{flex:none}
     .addrow input{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px;min-height:44px}
     .addrow button{background:var(--pine);color:#fff;font-weight:800;padding:0 14px}
     #elist{margin-top:10px}
-    .erow{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}
+    .erow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto 44px;gap:8px;margin-top:8px;align-items:center}
+    .fchk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer;white-space:nowrap}
+    .fchk input{width:22px;height:22px;accent-color:var(--pine);margin:0}
     .erow input{padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);font-size:16px;min-height:44px}
     .del{background:var(--line);font-weight:800}
     </style>
@@ -124,12 +130,13 @@ header svg{flex:none}
     <div class="change" id="changeRow"><span>Rückgeld</span><span class="num" id="change">–</span></div>
     <div class="back" id="backHow"></div>
     <button class="next" id="next">Nächster Kunde</button>
+    <div class="sent" id="sent" role="status"></div>
   </aside>
     <div class="edit">
       <h2>Produkte</h2>
       <form class="addrow" id="addForm"><input id="newN" placeholder="Produktname" aria-label="Produktname" autocomplete="off"><input id="newP" placeholder="Preis" inputmode="decimal" aria-label="Preis" autocomplete="off"><button type="submit">Hinzufügen</button></form>
       <div id="elist"></div>
-      <p class="note">Name und Preis kannst du in der Liste direkt ändern. Für Pfand-Rückgabe einen Minus-Preis eintragen (z. B. -2). Die Produkte bleiben auf diesem Gerät gespeichert.</p>
+      <p class="note">Name und Preis kannst du in der Liste direkt ändern. Für Pfand-Rückgabe einen Minus-Preis eintragen (z. B. -2). Ist „Fertigung“ angehakt, landet das Produkt nach „Nächster Kunde“ als Auftrag in der Fertigungs-Ansicht. Die Produkte bleiben auf diesem Gerät gespeichert.</p>
     </div>
 </main>
 
@@ -200,6 +207,42 @@ body.fs #anzeige{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-ar
   <ul id="dItems"></ul>
 </section>
 
+<style>
+#fertigung{display:none;padding:16px max(4vw,14px) 28px;max-width:1400px;margin:0 auto}
+body.fert #fertigung{display:block}body.fert #kasse,body.fert #anzeige{display:none!important}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.fhead h2{margin:0;font-size:24px;line-height:1.1}
+.fhead .cnt{color:var(--mute);font-size:16px;font-weight:700}
+#fUndo{background:var(--line);font-weight:700;padding:0 14px}
+#fUndo[hidden]{display:none}
+.fsum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.fsum span{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:700;font-size:17px}
+.fsum b{color:var(--red)}
+#fList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
+.ford{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.ford.old{border-color:var(--red)}
+.ftop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ftop strong{font-size:34px;line-height:1;color:var(--pine)}
+:root[data-theme=dark] .ftop strong{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ftop strong{color:var(--gold)}}
+.ftop span{color:var(--mute);font-size:15px;white-space:nowrap}
+.ford.old .ftop span{color:var(--red);font-weight:700}
+.ford ul{list-style:none;margin:0;padding:0;font-size:21px;line-height:1.35}
+.ford li{display:flex;gap:10px;padding:3px 0;border-top:1px solid var(--line)}
+.ford li:first-child{border-top:0}
+.ford li b{min-width:36px;color:var(--red)}
+.fdone{background:var(--pine);color:#fff;font-weight:800;font-size:19px;min-height:56px}
+.fempty{grid-column:1/-1;text-align:center;color:var(--mute);font-size:20px;padding:48px 12px;border:2px dashed var(--line);border-radius:20px}
+</style>
+<section id="fertigung" aria-live="polite">
+  <div class="fhead">
+    <div><h2>Fertigung</h2><div class="cnt" id="fCnt">Keine offenen Aufträge</div></div>
+    <button id="fUndo" hidden>↶ Letzten zurückholen</button>
+  </div>
+  <div class="fsum" id="fSum"></div>
+  <div id="fList"><p class="fempty">Noch keine Aufträge. Sobald an der Kasse „Nächster Kunde“ gedrückt wird, erscheinen sie hier.</p></div>
+</section>
+
 
 <script>
 {
@@ -211,7 +254,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let prods=ls.get("wk_prods2",null)||DEF.map(([n,p,sp],i)=>sp?{id:"p"+i,n,p,sp:true}:{id:"p"+i,n,p});let don=[];let donFor=null;
-let cart={};let given="";let paid=[];let mode=ls.get("wk_mode","kasse");if(mode!=="anzeige")mode="kasse";let room=null;
+let cart={};let given="";let paid=[];let mode=ls.get("wk_mode","kasse");if(mode!=="anzeige"&&mode!=="fertigung")mode="kasse";let room=null;
 
 function total(){return prods.reduce((s,p)=>s+(p.sp?0:(cart[p.id]||0)*p.p),0)+don.reduce((a,d)=>a+d.c,0)/100}
 function items(){return prods.filter(p=>!p.sp&&cart[p.id]).map(p=>({n:p.n,q:cart[p.id],p:p.p})).concat(don.map(d=>({n:d.n+" (Spende)",q:1,p:d.c/100})))}
@@ -233,7 +276,7 @@ function renderBon(){
 }
 function split(c){const v=[5000,2000,1000,500,200,100,50,20,10,5,2,1],out=[];for(const x of v){const n=Math.floor(c/x);if(n){c-=n*x;out.push((n>1?n+"× ":"")+(x<100?x+" ct":x/100+" €"))}}return out.join(" + ")}
 function renderEdit(){
-  $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${p.sp?"Spende":esc(p.p.toFixed(2).replace(".",","))}"${p.sp?" disabled":""}><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
+  $("elist").innerHTML=prods.map(p=>`<div class="erow"><input aria-label="Name" data-en="${esc(p.id)}" value="${esc(p.n)}"><input aria-label="Preis" inputmode="decimal" data-ep="${esc(p.id)}" value="${p.sp?"Spende":esc(p.p.toFixed(2).replace(".",","))}"${p.sp?" disabled":""}><label class="fchk"><input type="checkbox" data-ef="${esc(p.id)}"${p.f===false?"":" checked"}>Fertigung</label><button class="del" data-del="${esc(p.id)}" aria-label="Löschen">×</button></div>`).join("");
 }
 function update(){renderGrid();renderBon();broadcast()}
 
@@ -257,7 +300,7 @@ $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if
 $("undo").addEventListener("click",()=>{paid.pop();renderBon();broadcast()});
 $("clrPaid").addEventListener("click",()=>{paid=[];renderBon();broadcast()});
 $("clrBon").addEventListener("click",()=>{cart={};paid=[];don=[];update()});
-$("next").addEventListener("click",()=>{cart={};paid=[];don=[];update()});
+$("next").addEventListener("click",()=>{sendOrder();cart={};paid=[];don=[];update()});
 function openDon(p){donFor=p;$("dlgT").textContent=p.n+" – Spende";$("dlgIn").value="";$("dlg").hidden=false}
 function addDon(c){if(!donFor||!(c>0))return;don.push({id:donFor.id,n:donFor.n,c:Math.round(c)});$("dlg").hidden=true;update()}
 $("dlgQ").addEventListener("click",e=>{const b=e.target.closest("[data-dv]");if(b)addDon(+b.dataset.dv)});
@@ -268,18 +311,21 @@ $("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")$("dlg").hidden=tru
 function saveProds(){ls.set("wk_prods2",prods);renderGrid();renderBon();broadcast()}
 $("elist").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.en){const p=prods.find(x=>x.id===t.dataset.en);if(p){p.n=t.value;saveProds()}}
-  if(t.dataset.ep){const p=prods.find(x=>x.id===t.dataset.ep);const v=parse(t.value);if(p&&!isNaN(v)){p.p=v;saveProds()}}});
+  if(t.dataset.ep){const p=prods.find(x=>x.id===t.dataset.ep);const v=parse(t.value);if(p&&!isNaN(v)){p.p=v;saveProds()}}
+  if(t.dataset.ef){const p=prods.find(x=>x.id===t.dataset.ef);if(p){if(t.checked)delete p.f;else p.f=false;saveProds()}}});
 $("elist").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;prods=prods.filter(p=>p.id!==b.dataset.del);don=don.filter(d=>d.id!==b.dataset.del);delete cart[b.dataset.del];saveProds();renderEdit()});
 $("addForm").addEventListener("submit",e=>{e.preventDefault();const n=$("newN").value.trim(),v=parse($("newP").value);
   if(!n){$("newN").focus();return}if(isNaN(v)){$("newP").focus();return}
   prods.push({id:"p"+Date.now(),n:n.slice(0,40),p:Math.round(v*100)/100});$("newN").value="";$("newP").value="";saveProds();renderEdit();$("newN").focus()});
 
-function setMode(m){mode=m;wake(m==="anzeige");if(typeof fsUpdate==="function")fsUpdate();if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");
-  $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");
+function setMode(m){mode=m;wake(m!=="kasse");if(typeof fsUpdate==="function")fsUpdate();if(fb)setTimeout(broadcast);ls.set("wk_mode",m);document.body.classList.toggle("show",m==="anzeige");document.body.classList.toggle("fert",m==="fertigung");
+  $("mKasse").setAttribute("aria-pressed",m==="kasse");$("mAnzeige").setAttribute("aria-pressed",m==="anzeige");$("mFert").setAttribute("aria-pressed",m==="fertigung");
+  if(m==="fertigung")renderFert();
   if(room)room.presence(m==="kasse"?{role:"kasse"}:{role:m,total:null,items:null,change:null}).then(broadcast).catch(()=>{});
   showDisplay();}
 $("mKasse").addEventListener("click",()=>setMode("kasse"));
 $("mAnzeige").addEventListener("click",()=>setMode("anzeige"));
+$("mFert").addEventListener("click",()=>setMode("fertigung"));
 
 function fitSum(){const el=$("bigSum");el.style.fontSize="";const max=parseFloat(getComputedStyle(el).fontSize);
   const w=el.parentElement.clientWidth;el.style.display="inline-block";el.style.width="auto";const sw=el.scrollWidth;el.style.display="";el.style.width="";
@@ -287,6 +333,7 @@ function fitSum(){const el=$("bigSum");el.style.fontSize="";const max=parseFloat
 addEventListener("resize",()=>{if(mode==="anzeige")fitSum()});
 try{document.fonts.ready.then(()=>{if(mode==="anzeige")fitSum()})}catch(e){}
 function showDisplay(){
+  if(mode==="fertigung"){$("liveTxt").textContent=!fb?"Fertigung braucht die Live-Verbindung (Firebase)":fbOn?(ordErr?"Firebase-Regeln für Aufträge fehlen – siehe Anleitung":"Live – neue Aufträge erscheinen sofort"):"Verbinde mit Firebase …";return}
   const list=room?room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role==="kasse"&&typeof p.presence.total==="number"):[];
   list.sort((a,b)=>(b.presence.ts||0)-(a.presence.ts||0));
   let k=list[0];
@@ -307,7 +354,7 @@ function showDisplay(){
 
 let wl=null;
 async function wake(on){try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mode==="anzeige")wake(true)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mode!=="kasse")wake(true)});
 const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const standalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true}catch(e){return false}};
 function fsUpdate(){const on=isFs()||(standalone()&&mode==="anzeige");document.body.classList.toggle("fs",on&&mode==="anzeige");$("fsTxt").textContent=isFs()?"Beenden":"Vollbild";$("fsBtn").hidden=standalone()&&!isFs()}
@@ -324,6 +371,35 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 document.addEventListener("gesturestart",e=>e.preventDefault());
 $("snow").innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-duration:${6+(i%5)*2}s;animation-delay:-${(i*1.3)%10}s;transform:scale(${.5+(i%3)*.3})"></i>`).join("");
 
+/* ---------- Fertigung: offene Aufträge (nur Produkte und Mengen, keine Preise, keine Umsätze) ---------- */
+let orders={},ordErr=false,lastDone=null,sentT=null;
+const ORD="kasse/auftraege";
+function nextNr(){const today=new Date().toLocaleDateString("de-DE");let c=ls.get("wk_nr",{d:today,n:0});if(c.d!==today)c={d:today,n:0};c.n=c.n%999+1;ls.set("wk_nr",c);return c.n}
+function orderItems(){
+  const it=prods.filter(p=>!p.sp&&p.f!==false&&cart[p.id]>0).map(p=>({n:String(p.n).slice(0,40),q:cart[p.id]}));
+  const dc={};don.forEach(d=>{const p=prods.find(x=>x.id===d.id);if(p&&p.f===false)return;dc[d.n]=(dc[d.n]||0)+1});
+  return it.concat(Object.keys(dc).map(n=>({n:String(n).slice(0,40),q:dc[n]}))).slice(0,20)}
+function sendOrder(){
+  const it=orderItems();if(!it.length)return;
+  const nr=nextNr();
+  if(fb){fb.D.push(fb.D.ref(fb.db,ORD),{nr,items:it,ts:Date.now()}).catch(()=>{ordErr=true;flashSent("Auftrag konnte nicht gesendet werden – Firebase-Regeln prüfen",true)});flashSent("Auftrag Nr. "+nr+" ist in der Fertigung")}
+  else flashSent("Nr. "+nr+" – ohne Live-Verbindung nicht an die Fertigung gesendet",true)}
+function flashSent(t,bad){const el=$("sent");el.textContent=t;el.style.color=bad?"var(--red)":"";clearTimeout(sentT);sentT=setTimeout(()=>{el.textContent=""},6000)}
+function ago(ts){const m=Math.floor((Date.now()-ts)/60000);return m<1?"gerade eben":"seit "+m+" Min."}
+function renderFert(){
+  const list=Object.keys(orders).map(k=>({k,...orders[k]})).filter(o=>o&&Array.isArray(o.items)).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  $("fCnt").textContent=list.length?list.length+(list.length===1?" offener Auftrag":" offene Aufträge"):"Keine offenen Aufträge";
+  const tot={};list.forEach(o=>o.items.forEach(i=>{tot[i.n]=(tot[i.n]||0)+(Number(i.q)||0)}));
+  $("fSum").innerHTML=Object.keys(tot).map(n=>`<span><b>${esc(tot[n])}×</b> ${esc(n)}</span>`).join("");
+  $("fList").innerHTML=list.length?list.map(o=>`<article class="ford${Date.now()-(o.ts||0)>5*60000?" old":""}"><div class="ftop"><strong>Nr. ${esc(Number(o.nr)||"?")}</strong><span>${esc(ago(o.ts||Date.now()))}</span></div><ul>${o.items.map(i=>`<li><b>${esc(Number(i.q)||0)}×</b><span>${esc(i.n)}</span></li>`).join("")}</ul><button class="fdone" data-done="${esc(o.k)}">Fertig</button></article>`).join(""):`<p class="fempty">Noch keine Aufträge. Sobald an der Kasse „Nächster Kunde“ gedrückt wird, erscheinen sie hier.</p>`;
+  $("fUndo").hidden=!lastDone}
+$("fList").addEventListener("click",e=>{const b=e.target.closest("[data-done]");if(!b||!fb)return;const k=b.dataset.done;
+  if(orders[k])lastDone={k,v:orders[k]};delete orders[k];renderFert();fb.D.remove(fb.D.ref(fb.db,ORD+"/"+k)).catch(()=>{})});
+$("fUndo").addEventListener("click",()=>{if(!lastDone||!fb)return;const l=lastDone;lastDone=null;fb.D.set(fb.D.ref(fb.db,ORD+"/"+l.k),l.v).catch(()=>{});orders[l.k]=l.v;renderFert()});
+setInterval(()=>{if(mode==="fertigung")renderFert()},30000);
+function listenOrders(){if(!fb)return;
+  fb.D.onValue(fb.D.ref(fb.db,ORD),sn=>{ordErr=false;const v=sn.val();orders=v&&typeof v==="object"?v:{};if(mode==="fertigung"){renderFert();showDisplay()}},()=>{ordErr=true;showDisplay()})}
+
 renderGrid();renderBon();renderEdit();setMode(mode);
 
 function code(){return "weihnachten"}
@@ -337,7 +413,7 @@ async function startFirebase(){
     const [A,D]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-database.js")]);
     const app=A.initializeApp(cfg,"kasse");fb={D,db:D.getDatabase(app)};
     D.onValue(D.ref(fb.db,".info/connected"),sn=>{fbOn=!!sn.val();$("dot").classList.toggle("on",fbOn);showDisplay()});
-    listen();
+    listen();listenOrders();
   }catch(e){fb=null;$("liveTxt").textContent="Firebase nicht erreichbar – Kasse funktioniert trotzdem"}
 }
 (async()=>{
